@@ -35,16 +35,42 @@ revision=$3
 original=/home/autocomm/balance-sync
 cd "$release"
 test -f "$original/.env"
-test -d "$original/storage"
+mkdir -p "$original/storage"
 ln -s "$original/.env" .env
 ln -s "$original/storage" storage
 mkdir -p bootstrap/cache
 /usr/bin/php8.6 application list --raw | grep '^make:csv ' >/dev/null
 /usr/bin/php8.6 application help schedule:run | grep -F "Run the scheduled commands" >/dev/null
 printf '%s\n' "$revision" > REVISION
+staging=false
+if test -f "$base/.stage-php-runtime"; then
+    staging=true
+else
+    # Existing integrations call this path with the host's unversioned PHP.
+    test "$(readlink -f /usr/bin/php)" = /usr/bin/php8.6
+    if test -L "$original/application"; then
+        test "$(readlink "$original/application")" = "$base/current/application"
+    elif test -e "$original/application"; then
+        git -C "$original" diff --quiet HEAD -- application
+        if test -e "$base/original-application"; then
+            cmp "$base/original-application" "$original/application"
+        else
+            cp -p "$original/application" "$base/original-application"
+        fi
+    fi
+fi
 ln -s "$release" "$release/.current"
 mv -Tf "$release/.current" "$base/current"
-echo "Prepared CLI release $revision"
+if [[ "$staging" = true ]]; then
+    echo "Staged $revision for the PHP scheduler change"
+else
+    if ! test -L "$original/application"; then
+        ln -s "$base/current/application" "$release/.entrypoint"
+        mv -Tf "$release/.entrypoint" "$original/application"
+    fi
+    test "$(readlink -f "$original/application")" = "$release/application"
+    echo "Activated CLI release $revision"
+fi
 DEPLOY
 sudo -n -u autocomm bash -se -- "$base" <<'PRUNE'
 set -euo pipefail
