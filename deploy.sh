@@ -19,7 +19,7 @@ discard_failed_release() {
     local status=$?
     rm -f -- "$HOME/$archive"
     if ((status != 0)); then
-        for pointer in "$base/current"; do
+        for pointer in "$base/current" "$base/php-runtime-ready"; do
             [[ "$(readlink -f "$pointer")" != "$staged" ]] || return "$status"
         done
         sudo -n -u autocomm rm -rf --one-file-system -- "$staged"
@@ -61,11 +61,14 @@ else
         fi
     fi
 fi
-ln -s "$release" "$release/.current"
-mv -Tf "$release/.current" "$base/current"
+chmod --reference="$original" "$release"
 if [[ "$staging" = true ]]; then
+    ln -s "$release" "$release/.ready"
+    mv -Tf "$release/.ready" "$base/php-runtime-ready"
     echo "Staged $revision for the PHP scheduler change"
 else
+    ln -s "$release" "$release/.current"
+    mv -Tf "$release/.current" "$base/current"
     if ! test -L "$original/application"; then
         ln -s "$base/current/application" "$release/.entrypoint"
         mv -Tf "$release/.entrypoint" "$original/application"
@@ -88,7 +91,7 @@ while read -r _ candidate; do
     (( kept += 1 ))
     (( kept > 5 )) || continue
     protected=false
-    for pointer in "$base/current"; do
+    for pointer in "$base/current" "$base/php-runtime-ready"; do
         if [[ "$(readlink -f "$pointer")" = "$candidate" ]]; then protected=true; fi
     done
     if [[ "$protected" = false ]]; then rm -rf --one-file-system -- "$candidate"; fi
