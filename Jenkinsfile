@@ -23,7 +23,7 @@ pipeline {
         }
         stage('Deploy') {
             steps {
-                tar file: 'site.tar.gz', overwrite: true, glob: 'app/**,application,bootstrap/**,box.json,composer.json,composer.lock,config/**,vendor/**'
+                tar file: 'site.tar.gz', compress: true, overwrite: true, glob: 'app/**,application,bootstrap/**,box.json,composer.json,composer.lock,config/**,vendor/**'
                 withCredentials([sshUserPrivateKey(credentialsId: 'gholle', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
                         set -eu
