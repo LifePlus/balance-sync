@@ -18,6 +18,8 @@
     "require": {
         "php": "^8.6",
         "grantholle/powerschool-api": "^4.5",
+        "illuminate/log": "^13.45",
+        "illuminate/queue": "^13.45",
         "laravel-zero/framework": "^13.1"
     },
     "require-dev": {

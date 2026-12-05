@@ -45,3 +45,12 @@ test('the lunch import remains scheduled once daily', function () {
     expect($imports)->toHaveCount(1);
     expect($imports[0]->expression)->toBe('15 13 * * *');
 });
+
+test('the scheduler can launch a child process without contacting PowerSchool', function () {
+    $event = $this->app->make(\Illuminate\Console\Scheduling\Schedule::class)
+        ->exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg('exit(0);'));
+
+    $event->run($this->app);
+
+    expect($event->exitCode)->toBe(0);
+});
