@@ -74,7 +74,7 @@ class GenerateCsv extends Command
                         $extensionData['_table_extension']['_field'][0]['value'],
                     ];
 
-                    fputcsv($resource, $fields);
+                    fputcsv($resource, $fields, escape: '\\');
                     $totalWritten++;
                 }
             }

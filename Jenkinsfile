@@ -1,40 +1,36 @@
 pipeline {
-    agent none
+    agent any
+    options { disableConcurrentBuilds() }
     stages {
-        stage('Install PHP dependencies') {
-            agent {
-                docker {
-                    image 'composer:2'
-                    args '--pull always'
-                }
-            }
+        stage('Verify and build on PHP 8.6') {
             steps {
-                sh 'composer install -o --no-dev --no-ansi --no-scripts --ignore-platform-req=php'
+                script {
+                    def image = docker.build('balance-sync-ci:php86', '-f Dockerfile.ci .')
+                    image.inside {
+                        sh '''
+                            set -eu
+                            export COMPOSER_HOME=/tmp/shared-composer HOME=/tmp
+                            composer validate --no-check-publish
+                            composer install --no-interaction --prefer-dist --optimize-autoloader
+                            composer check-platform-reqs
+                            vendor/bin/pest --no-progress
+                            composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
+                            composer check-platform-reqs --no-dev
+                        '''
+                    }
+                }
             }
         }
         stage('Deploy') {
-            agent any
             steps {
-                tar file: 'site.tar.gz', overwrite: true, glob: 'app/**,application,bootstrap/**,box.json,composer.json,composer.lock,config/**,storage/**,vendor/**'
+                tar file: 'site.tar.gz', overwrite: true, glob: 'app/**,application,bootstrap/**,box.json,composer.json,composer.lock,config/**,vendor/**'
                 withCredentials([sshUserPrivateKey(credentialsId: 'gholle', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
-                        chmod 600 "$SSH_KEY"
-                        scp -o StrictHostKeyChecking=no -i "$SSH_KEY" site.tar.gz "$SSH_USER"@10.100.1.127:/tmp/balance-sync.tar.gz
-                        ssh -o StrictHostKeyChecking=no -i "$SSH_KEY" "$SSH_USER"@10.100.1.127 << 'DEPLOY'
-                            set -e
-
-                            # Deploy as autocomm
-                            sudo -u autocomm bash -c '
-                                cd /home/autocomm/balance-sync
-                                tar -xzf /tmp/balance-sync.tar.gz -C /home/autocomm/balance-sync
-                                php application optimize:clear 2>/dev/null || true
-                            '
-
-                            # Cleanup as gholle
-                            rm /tmp/balance-sync.tar.gz
-
-                            echo "Deployment complete"
-DEPLOY
+                        set -eu
+                        archive="balance-sync-ci-${GIT_COMMIT}-${BUILD_NUMBER}.tar.gz"
+                        digest=$(sha256sum site.tar.gz | cut -d' ' -f1)
+                        scp -o StrictHostKeyChecking=yes -o UserKnownHostsFile=.ci/known_hosts -i "$SSH_KEY" site.tar.gz "$SSH_USER@10.100.1.127:$archive"
+                        ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=.ci/known_hosts -i "$SSH_KEY" "$SSH_USER@10.100.1.127" bash -s -- "$archive" "$digest" "$GIT_COMMIT" < deploy.sh
                     '''
                 }
             }

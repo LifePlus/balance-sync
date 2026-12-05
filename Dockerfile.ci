@@ -1,0 +1,12 @@
+FROM composer:2 AS composer
+FROM php:8.6-cli-bookworm
+
+RUN sed -i 's|http://deb.debian.org|https://mirrors.ustc.edu.cn|g' /etc/apt/sources.list.d/debian.sources \
+    && printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' > /etc/apt/apt.conf.d/80-balance-sync-ci \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends git unzip libonig-dev libzip-dev libicu-dev libxml2-dev libsqlite3-dev \
+    && docker-php-ext-install -j2 bcmath intl mbstring pdo_mysql pdo_sqlite zip \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer /usr/bin/composer /usr/local/bin/composer
+ENV COMPOSER_HOME=/tmp/composer
