@@ -7,6 +7,7 @@ revision=${3:?missing revision}
 [[ "$revision" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
 [[ "$archive" =~ ^balance-sync-ci-[0-9a-f]{40}-[0-9]+\.tar\.gz$ ]]
 [[ "$(hostname)" = lp-apps03-new ]]
+trap 'rm -f -- "$HOME/$archive"' EXIT
 printf '%s  %s\n' "$digest" "$HOME/$archive" | sha256sum --check --status
 test -x /usr/bin/php8.6
 
@@ -16,6 +17,7 @@ sudo -n -u autocomm mkdir -p "$base"
 staged=$(sudo -n -u autocomm mktemp -d "$base/${revision:0:12}-XXXXXXXX")
 discard_failed_release() {
     local status=$?
+    rm -f -- "$HOME/$archive"
     if ((status != 0)); then
         for pointer in "$base/current"; do
             [[ "$(readlink -f "$pointer")" != "$staged" ]] || return "$status"
